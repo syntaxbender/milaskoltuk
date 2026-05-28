@@ -1,0 +1,12 @@
+Errordocument 404 /404.php
+Errordocument 403 /404.php
+Errordocument 500 /404.php
+RewriteEngine on
+RewriteBase /
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^galeri$ fotogaleri.php [L]
+RewriteRule ^hakkımızda$ hakkimizda.php [L]
+RewriteRule ^iletişim$ iletisim.php [L]
+DirectoryIndex index.html index.php anasayfa.php
+Options All -Indexes
