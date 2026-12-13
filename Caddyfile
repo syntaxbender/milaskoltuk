@@ -1,0 +1,46 @@
+{
+	admin off
+	auto_https off
+
+	frankenphp {
+		num_threads {$PHP_THREADS:2}
+		max_threads {$PHP_MAX_THREADS:4}
+	}
+}
+
+(milas_site) {
+	root * {args[0]}
+
+	route {
+		@hidden path_regexp hidden (^|/)[.]
+		respond @hidden 403
+
+		rewrite / /index.php
+		rewrite /galeri /fotogaleri.php
+		rewrite /hakkımızda /hakkimizda.php
+		rewrite /iletişim /iletisim.php
+
+		@php path *.php
+		php @php
+
+		@static {
+			path_regexp static (?i)[.](css|js|jpg|jpeg|png|gif|webp|svg|ico|woff|woff2|ttf|eot)$
+			file
+		}
+		header @static Cache-Control "public, max-age=2592000"
+		file_server
+	}
+}
+
+http://milaskoltukyikama.com:8080 {
+	import milas_site /app
+}
+
+http://bodrum.milaskoltukyikama.com:8080 {
+	import milas_site /app/bodrum
+}
+
+:8080 {
+	respond /healthz "ok" 200
+	respond 404
+}

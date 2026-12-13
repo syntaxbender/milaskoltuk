@@ -1,19 +1,19 @@
- 
-# Chainguard PHP-FPM base
-FROM cgr.dev/chainguard/php:latest-fpm
+FROM dunglas/frankenphp:1-php8.5-alpine@sha256:8870212ca8490c94509d5410f6bd7414298234b515b13d5bf68eb0f09a742414
 
-# Uygulamayı container içine kopyala
-# (Proje yapına göre public/ vs ayarla)
+RUN setcap -r /usr/local/bin/frankenphp
+
+ENV XDG_CONFIG_HOME=/tmp/frankenphp/config \
+    XDG_DATA_HOME=/tmp/frankenphp/data
+
+COPY Caddyfile /etc/frankenphp/Caddyfile
+COPY src/ /app/
+
 WORKDIR /app
-COPY ./src /app
+USER 10001:10001
+EXPOSE 8080
 
-# Güvenli varsayılan: nonroot ile çalıştır
-# Chainguard imajlarında nonroot kullanıcı genelde mevcut olur.
-#USER nonroot:nonroot
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s \
+    CMD wget -qO /dev/null http://127.0.0.1:8080/healthz || exit 1
 
-# PHP-FPM portu
-EXPOSE 9000
-
-# İmaj zaten php-fpm ile gelebildiği için çoğu zaman CMD yazmadan da çalışır.
-# Ama açık olsun istersen:
-CMD ["php-fpm", "-F"]
+ENTRYPOINT ["/usr/local/bin/frankenphp"]
+CMD ["run", "--config", "/etc/frankenphp/Caddyfile", "--adapter", "caddyfile"]

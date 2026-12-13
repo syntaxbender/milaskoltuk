@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/frankenphp
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Build HTTP image
+        id: image
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:http-$REVISION"
+          docker build -f src/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t "$image" .
+          echo "tag=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Verify PHP routes and bundled static files
+        env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+        run: |
+          container=$(docker run -d --rm --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --memory 256m -p 127.0.0.1::8080 "$IMAGE")
+          trap 'docker stop "$container" >/dev/null' EXIT
+          endpoint="http://$(docker port "$container" 8080/tcp)"
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 "$endpoint/healthz" >/dev/null
+          for host in milaskoltukyikama.com bodrum.milaskoltukyikama.com; do
+            curl -fsS -H "Host: $host" "$endpoint/galeri" -o /tmp/milas-gallery.html
+            grep -Fq "https://$host/galeri" /tmp/milas-gallery.html
+            curl -fsS -H "Host: $host" "$endpoint/style.css" -o /tmp/milas-style.css
+            test -s /tmp/milas-style.css
+          done
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -25,23 +52,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set image URIs
-        id: image
-        run: |
-          IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "repo=${IMAGE_REPO}" >> "$GITHUB_OUTPUT"
-          echo "sha_tag=${IMAGE_REPO}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-          echo "latest_tag=${IMAGE_REPO}:latest" >> "$GITHUB_OUTPUT"
-
-      - name: Build Docker image (SHA tag)
-        run: |
-          docker build -f src/Dockerfile -t "${{ steps.image.outputs.sha_tag }}" .
-
-      - name: Tag Docker image as latest
-        run: |
-          docker tag "${{ steps.image.outputs.sha_tag }}" "${{ steps.image.outputs.latest_tag }}"
-
-      - name: Push Docker images (SHA and latest)
-        run: |
-          docker push "${{ steps.image.outputs.sha_tag }}"
-          docker push "${{ steps.image.outputs.latest_tag }}"
+      - name: Publish HTTP image
+        env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+        run: docker push "$IMAGE"

@@ -1,0 +1,11 @@
+.git
+.github
+**/.env
+**/.env.*
+**/.ht*
+**/*.pem
+**/*.key
+**/*.tar.gz
+**/.DS_Store
+src/Dockerfile
+src/public_html
