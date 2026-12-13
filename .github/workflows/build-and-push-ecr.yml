@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/frankenphp
   workflow_dispatch:
 
 permissions:
@@ -13,6 +12,7 @@ permissions:
 
 jobs:
   build-and-push:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -24,7 +24,7 @@ jobs:
         env:
           REVISION: ${{ github.sha }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:http-$REVISION"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$REVISION"
           docker build -f src/Dockerfile --label "org.opencontainers.image.revision=$REVISION" -t "$image" .
           echo "tag=$image" >> "$GITHUB_OUTPUT"
 
@@ -52,7 +52,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish HTTP image
+      - name: Publish commit and latest tags
         env:
           IMAGE: ${{ steps.image.outputs.tag }}
-        run: docker push "$IMAGE"
+        run: |
+          latest="${IMAGE%:*}:latest"
+          docker push "$IMAGE"
+          docker tag "$IMAGE" "$latest"
+          docker push "$latest"
