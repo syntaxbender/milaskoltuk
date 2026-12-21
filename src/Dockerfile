@@ -1,6 +1,8 @@
-FROM dunglas/frankenphp:1-php8.5-alpine@sha256:8870212ca8490c94509d5410f6bd7414298234b515b13d5bf68eb0f09a742414
+FROM dunglas/frankenphp:1-php8.5-alpine@sha256:3db26f7b7f3de56365789f71444c63d6d8b334f22bf20cde3e1db7db486c3d88
 
-RUN setcap -r /usr/local/bin/frankenphp
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && php -r 'exit(PHP_VERSION_ID >= 80514 ? 0 : 1);' \
+    && setcap -r /usr/local/bin/frankenphp
 
 ENV XDG_CONFIG_HOME=/tmp/frankenphp/config \
     XDG_DATA_HOME=/tmp/frankenphp/data
